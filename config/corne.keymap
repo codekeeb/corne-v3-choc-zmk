@@ -1,0 +1,199 @@
+/*
+ * Copyright (c) 2020 The ZMK Contributors
+ *
+ * SPDX-License-Identifier: MIT
+ *
+ * CODE/KEEB Corne v3 Choc wireless RGB.
+ */
+
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/keys.h>
+#include <dt-bindings/zmk/bt.h>
+#include <dt-bindings/zmk/outputs.h>
+#include <dt-bindings/zmk/rgb_fx.h>
+/* Mouse keys (&mmv/&mkp/&msc), built into ZMK with CONFIG_ZMK_POINTING. */
+#include <dt-bindings/zmk/pointing.h>
+
+/ {
+    behaviors {
+        // Cycles the right OLED animation (gem/cat/head/spaceman/...)
+        oledanim: oledanim {
+            compatible = "zmk,behavior-oled-anim";
+            #binding-cells = <0>;
+        };
+
+        // Internal central->peripheral relay: sets the animation by
+        // index. Not bound to any key; the ZMK Studio RPC handler calls
+        // it, the same way the RGB uses &rgbsync.
+        oledset: oledset {
+            compatible = "zmk,behavior-oled-set";
+            #binding-cells = <1>;
+        };
+
+        // Internal central->peripheral relay: a notice (BT profile, BT
+        // clear, USB/BLE, Caps Lock, Studio) for the right screen. Not
+        // bound to any key; see src/oled_notify.c.
+        oledmsg: oledmsg {
+            compatible = "zmk,behavior-oled-notify";
+            #binding-cells = <1>;
+        };
+
+        // WPM view on the LEFT screen (bongo cat, luna, number,
+        // speedometer, graph). &wpmview cycles; &wpmset picks one by
+        // index and is what the ZMK Studio RPC uses.
+        wpmview: wpmview {
+            compatible = "zmk,behavior-wpm-view";
+            #binding-cells = <0>;
+        };
+
+        wpmset: wpmset {
+            compatible = "zmk,behavior-wpm-set";
+            #binding-cells = <1>;
+        };
+
+        // Internal central->peripheral relay for the deep sleep setting
+        // (enabled + minutes), invoked by the RPC handler.
+        sleepcfg: sleepcfg {
+            compatible = "zmk,behavior-sleep-cfg";
+            #binding-cells = <2>;
+        };
+
+        // Macros editable live from the web editor (see
+        // src/behaviors/behavior_dynamic_macro.c). &dmac N plays slot N.
+        dmac: dmac {
+            compatible = "zmk,behavior-dynamic-macro";
+            #binding-cells = <1>;
+        };
+    };
+
+    // LOWER + RAISE together = ADJUST
+    conditional_layers {
+        compatible = "zmk,conditional-layers";
+        adjust {
+            if-layers = <1 2>;
+            then-layer = <3>;
+        };
+    };
+};
+
+/* IMPORTANT - keep this block. ZMK's corne shield ships its own
+ * boards/nice_nano_v2.overlay with a 10-LED chain, applied AFTER
+ * config/boards/nice_nano_v2.overlay. The keymap is the last thing to
+ * enter the devicetree, so only from here can the real chain win:
+ * 27 LEDs per half (6 underglow + 21 per-key) on P0.06, the Pro Micro
+ * TX pin the Corne v3 PCB wires to the first LED. */
+
+#include <dt-bindings/led/led.h>
+
+&pinctrl {
+    spi3_default: spi3_default {
+        group1 {
+            psels = <NRF_PSEL(SPIM_MOSI, 0, 6)>;
+        };
+    };
+
+    spi3_sleep: spi3_sleep {
+        group1 {
+            psels = <NRF_PSEL(SPIM_MOSI, 0, 6)>;
+            low-power-enable;
+        };
+    };
+};
+
+&spi3 {
+    compatible = "nordic,nrf-spim";
+    status = "okay";
+
+    pinctrl-0 = <&spi3_default>;
+    pinctrl-1 = <&spi3_sleep>;
+    pinctrl-names = "default", "sleep";
+
+    led_strip: ws2812@0 {
+        compatible = "worldsemi,ws2812-spi";
+
+        /* SPI */
+        reg = <0>; /* ignored, but necessary for SPI bindings */
+        spi-max-frequency = <4000000>;
+
+        /* WS2812: 27 per half */
+        chain-length = <27>;
+        spi-one-frame = <0x70>;
+        spi-zero-frame = <0x40>;
+
+        color-mapping = <LED_COLOR_ID_GREEN LED_COLOR_ID_RED LED_COLOR_ID_BLUE>;
+    };
+};
+
+/ {
+    chosen {
+        zmk,underglow = &led_strip;
+    };
+};
+
+/ {
+    keymap {
+        compatible = "zmk,keymap";
+
+        default_layer {
+            display-name = "CODE";
+// -----------------------------------------------------------------------------------------
+// |  TAB  |  Q  |  W  |  E   |  R   |  T   |   |  Y   |  U    |  I    |  O   |   P   | BKSP  |
+// |  CTRL |  A  |  S  |  D   |  F   |  G   |   |  H   |  J    |  K    |  L   |   ;   |   '   |
+// | SHIFT |  Z  |  X  |  C   |  V   |  B   |   |  N   |  M    |  ,    |  .   |   /   |  ESC  |
+//                     | GUI  | LOWER| SPACE|   | ENTER| RAISE | ALT   |
+            bindings = <
+&kp TAB   &kp Q &kp W &kp E    &kp R  &kp T       &kp Y   &kp U  &kp I     &kp O   &kp P    &kp BSPC
+&kp LCTRL &kp A &kp S &kp D    &kp F  &kp G       &kp H   &kp J  &kp K     &kp L   &kp SEMI &kp SQT
+&kp LSHFT &kp Z &kp X &kp C    &kp V  &kp B       &kp N   &kp M  &kp COMMA &kp DOT &kp FSLH &kp ESC
+                      &kp LGUI &mo 1  &kp SPACE   &kp RET &mo 2  &kp RALT
+            >;
+        };
+
+        lower_layer {
+            display-name = "Lower";
+// -----------------------------------------------------------------------------------------
+// |   `   |  1  |  2  |  3   |  4   |  5   |   |  6   |   7   |   8   |  9   |   0   |  DEL  |
+// |       | RGB | RGB>| hue- | hue+ | rot  |   | LEFT | DOWN  |  UP   | RIGHT|       |   |   |
+// |       |ZMKSt| spd-| bri- | bri+ | spd+ |   | HOME | PGDN  | PGUP  | END  |   \   |       |
+//                     |WPMvw |      |OLED  |   |      |       |       |
+            bindings = <
+&kp GRAVE &kp N1                 &kp N2                   &kp N3                  &kp N4                   &kp N5                  &kp N6   &kp N7    &kp N8    &kp N9    &kp N0   &kp DEL
+&trans    &rgbfx RGBFX_TOGGLE(0) &rgbfx RGBFX_NEXT(0)     &rgbfx RGBFX_HUE_DOWN(0) &rgbfx RGBFX_HUE_UP(0) &rgbfx RGBFX_ROTATE(0)  &kp LEFT &kp DOWN  &kp UP    &kp RIGHT &trans   &kp PIPE
+&trans    &studio_unlock         &rgbfx RGBFX_SPD_DOWN(0) &rgbfx RGBFX_DIM(0)     &rgbfx RGBFX_BRIGHTEN(0) &rgbfx RGBFX_SPD_UP(0)  &kp HOME &kp PG_DN &kp PG_UP &kp END   &kp BSLH &trans
+                                                          &wpmview                &trans                   &oledanim               &trans   &trans    &trans
+            >;
+        };
+
+        raise_layer {
+            display-name = "Raise";
+// -----------------------------------------------------------------------------------------
+// Left half = Bluetooth + mouse (W/A/S/D move the pointer, R/F scroll,
+// thumbs click). Right half = symbols.
+// |BTCLR| BT1  | BT2  | BT3  | BT4  | BT5  |   |  ^   |  &   |  *   |  (   |  )   |  DEL  |
+// |     |      |  M↑  |      | scr↑ |      |   |  -   |  =   |  [   |  ]   |  {   |   }   |
+// |     |  M←  |  M↓  |  M→  | scr↓ |      |   |  _   |  +   |  !   |  @   |  #   |   $   |
+//                     | LCLK | MCLK | RCLK |   |      |      |      |
+            bindings = <
+&bt BT_CLR &bt BT_SEL 0   &bt BT_SEL 1   &bt BT_SEL 2    &bt BT_SEL 3   &bt BT_SEL 4    &kp CARET &kp AMPS  &kp ASTRK &kp LPAR &kp RPAR &kp DEL
+&trans     &trans         &mmv MOVE_UP   &trans          &msc SCRL_UP   &trans          &kp MINUS &kp EQUAL &kp LBKT  &kp RBKT &kp LBRC &kp RBRC
+&trans     &mmv MOVE_LEFT &mmv MOVE_DOWN &mmv MOVE_RIGHT &msc SCRL_DOWN &trans          &kp UNDER &kp PLUS  &kp EXCL  &kp AT   &kp HASH &kp DLLR
+                                         &mkp LCLK       &mkp MCLK      &mkp RCLK       &trans    &trans    &trans
+            >;
+        };
+
+        adjust_layer {
+            display-name = "Adjust";
+// -----------------------------------------------------------------------------------------
+// LOWER + RAISE: function keys, output and RGB mode back.
+// |  F1 |  F2  |  F3  |  F4  |  F5  |  F6  |   |  F7  |  F8  |  F9  | F10  | F11  |  F12  |
+// |     | USB  | BLE  |      |      |      |   |      |  %   |      |      |      |   €   |
+// |     |      | RGB< |      |      |      |   |      |      |      |      |      |       |
+            bindings = <
+&kp F1 &kp F2      &kp F3                   &kp F4 &kp F5 &kp F6     &kp F7 &kp F8    &kp F9 &kp F10 &kp F11 &kp F12
+&trans &out OUT_USB &out OUT_BLE            &trans &trans &trans     &trans &kp PRCNT &trans &trans  &trans  &kp RA(E)
+&trans &trans      &rgbfx RGBFX_PREVIOUS(0) &trans &trans &trans     &trans &trans    &trans &trans  &trans  &trans
+                                            &trans &trans &trans     &trans &trans    &trans
+            >;
+        };
+    };
+};
