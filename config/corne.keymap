@@ -76,6 +76,16 @@
     };
 };
 
+/* Only the 6-column layout. ZMK's corne shield also defines a 5-column
+ * physical layout and a position map between the two. Its index is 0 (it
+ * is included first), so a layout index left in flash by another firmware,
+ * or picked in ZMK Studio, switched the board to 5 columns: ZMK then
+ * remaps every position (the six outer keys move to the end) and both the
+ * typing and the web editor came out scrambled. These keyboards always
+ * have 6 columns, so the 5-column layout and its map entry are removed. */
+/delete-node/ &foostan_corne_5col_posmap;
+/delete-node/ &foostan_corne_5col_layout;
+
 /* IMPORTANT - keep this block. ZMK's corne shield ships its own
  * boards/nice_nano_v2.overlay with a 10-LED chain, applied AFTER
  * config/boards/nice_nano_v2.overlay. The keymap is the last thing to
