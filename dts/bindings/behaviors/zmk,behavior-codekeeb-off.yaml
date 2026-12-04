@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT
+
+description: Power the keyboard off (both halves) when held for 2 seconds
+
+compatible: "zmk,behavior-codekeeb-off"
+
+include: zero_param.yaml

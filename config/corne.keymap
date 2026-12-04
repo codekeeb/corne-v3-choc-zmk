@@ -11,6 +11,7 @@
 #include <dt-bindings/zmk/bt.h>
 #include <dt-bindings/zmk/outputs.h>
 #include <dt-bindings/zmk/rgb_fx.h>
+#include <dt-bindings/gpio/gpio.h>
 /* Mouse keys (&mmv/&mkp/&msc), built into ZMK with CONFIG_ZMK_POINTING. */
 #include <dt-bindings/zmk/pointing.h>
 
@@ -64,6 +65,47 @@
             compatible = "zmk,behavior-dynamic-macro";
             #binding-cells = <1>;
         };
+
+        // Power off: hold 2 s and both halves shut down (see
+        // src/codekeeb_off.c). Hold the inner thumb key of a half
+        // (Space / Enter) for 1.5 s to power that half back on.
+        ckoff: ckoff {
+            compatible = "zmk,behavior-codekeeb-off";
+            display-name = "Power Off";
+            #binding-cells = <0>;
+        };
+
+        // Internal central->peripheral relay for &ckoff. Not for keymaps.
+        ckoffr: ckoffr {
+            compatible = "zmk,behavior-codekeeb-off-relay";
+            #binding-cells = <0>;
+        };
+    };
+
+    /* Wake from power off with ONE key per half: the inner thumb key
+     * (Space on the left, Enter on the right). On both halves it is
+     * row 3 (pro_micro 7, the MCU input in this col2row matrix) and the
+     * column on pro_micro 14, which is driven high while powered off.
+     * The gpio-keys parent stays disabled: the key is only a pin
+     * description for the waker, the matrix still scans it normally. */
+    ck_wake_keys {
+        compatible = "gpio-keys";
+        status = "disabled";
+        ck_wake_key: ck_wake_key {
+            gpios = <&pro_micro 7 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>;
+        };
+    };
+
+    ck_waker: ck_waker {
+        compatible = "zmk,gpio-key-wakeup-trigger";
+        trigger = <&ck_wake_key>;
+        wakeup-source;
+        extra-gpios = <&pro_micro 14 GPIO_ACTIVE_HIGH>;
+    };
+
+    soft_off_wakers {
+        compatible = "zmk,soft-off-wakeup-sources";
+        wakeup-sources = <&ck_waker>;
     };
 
     // LOWER + RAISE together = ADJUST
@@ -194,14 +236,14 @@
         adjust_layer {
             display-name = "Adjust";
 // -----------------------------------------------------------------------------------------
-// LOWER + RAISE: function keys, output and RGB mode back.
+// LOWER + RAISE: function keys, output, RGB mode back and power off.
 // |  F1 |  F2  |  F3  |  F4  |  F5  |  F6  |   |  F7  |  F8  |  F9  | F10  | F11  |  F12  |
 // |     | USB  | BLE  |      |      |      |   |      |  %   |      |      |      |   €   |
-// |     |      | RGB< |      |      |      |   |      |      |      |      |      |       |
+// |     |      | RGB< |      |      |      |   |      |      |      |      |      |OFF 2s |
             bindings = <
 &kp F1 &kp F2      &kp F3                   &kp F4 &kp F5 &kp F6     &kp F7 &kp F8    &kp F9 &kp F10 &kp F11 &kp F12
 &trans &out OUT_USB &out OUT_BLE            &trans &trans &trans     &trans &kp PRCNT &trans &trans  &trans  &kp RA(E)
-&trans &trans      &rgbfx RGBFX_PREVIOUS(0) &trans &trans &trans     &trans &trans    &trans &trans  &trans  &trans
+&trans &trans      &rgbfx RGBFX_PREVIOUS(0) &trans &trans &trans     &trans &trans    &trans &trans  &trans  &ckoff
                                             &trans &trans &trans     &trans &trans    &trans
             >;
         };

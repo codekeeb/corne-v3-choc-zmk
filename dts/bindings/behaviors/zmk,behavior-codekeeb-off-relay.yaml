@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MIT
+
+description: Internal split relay that powers the right half off (not for keymaps)
+
+compatible: "zmk,behavior-codekeeb-off-relay"
+
+include: zero_param.yaml

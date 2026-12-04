@@ -69,3 +69,9 @@ endif()
 if(CONFIG_ZMK_DISPLAY)
   target_sources(app PRIVATE src/oled_notify.c)
 endif()
+
+# Power off with a held key and power on with a held thumb key (no
+# hardware switch on the Corne v3 Choc). Built into both halves.
+if(CONFIG_ZMK_PM_SOFT_OFF)
+  target_sources(app PRIVATE src/codekeeb_off.c)
+endif()
