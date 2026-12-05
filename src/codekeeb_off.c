@@ -79,11 +79,21 @@ static bool wake_key_held_for(uint32_t ms) {
 }
 
 static int codekeeb_wake_check(void) {
+    /* RESETREAS bits are sticky: they pile up until someone writes them
+     * back. Nothing else clears them, so the RESETPIN bit left by the
+     * double-tap reset used to flash stayed set forever and made every
+     * wake look like a reset-button boot (the hold check never ran).
+     * Read them, clear them, and only trust a reset-pin bit that did
+     * not come together with a wake from System OFF. */
     uint32_t reason = NRF_POWER->RESETREAS;
+    NRF_POWER->RESETREAS = reason;
+
+    bool woke_from_off = (reason & POWER_RESETREAS_OFF_Msk) != 0;
+    bool reset_button = (reason & POWER_RESETREAS_RESETPIN_Msk) != 0 && !woke_from_off;
     bool from_off = NRF_POWER->GPREGRET2 == CKOFF_MAGIC;
     bool usb = (NRF_POWER->USBREGSTATUS & POWER_USBREGSTATUS_VBUSDETECT_Msk) != 0;
 
-    if (!from_off || usb || (reason & POWER_RESETREAS_RESETPIN_Msk)) {
+    if (!from_off || usb || reset_button) {
         NRF_POWER->GPREGRET2 = 0;
         return 0;
     }
@@ -96,7 +106,6 @@ static int codekeeb_wake_check(void) {
     if (!wake_key_held_for(CKON_HOLD_MS)) {
         /* A bump, not a deliberate hold: back to System OFF with the same
          * wake key armed (column driven high, row sensing high). */
-        NRF_POWER->RESETREAS = 0xFFFFFFFF;
         nrf_gpio_cfg_sense_input(WAKE_ROW_PIN, NRF_GPIO_PIN_PULLDOWN, NRF_GPIO_PIN_SENSE_HIGH);
         NRF_POWER->SYSTEMOFF = 1;
         for (;;) {
@@ -105,7 +114,6 @@ static int codekeeb_wake_check(void) {
     }
 
     NRF_POWER->GPREGRET2 = 0;
-    NRF_POWER->RESETREAS = 0xFFFFFFFF;
 
     for (uint32_t t = 0; t < CKON_RELEASE_WAIT_MS && wake_key_down(); t += 10) {
         k_busy_wait(10000);
