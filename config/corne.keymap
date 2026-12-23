@@ -66,8 +66,8 @@
         };
 
         // Power off: hold 2 s and both halves shut down (see
-        // src/codekeeb_off.c). Hold the inner thumb key of a half
-        // (Space / Enter) for 1.5 s to power that half back on.
+        // src/codekeeb_off.c). Press the reset button of each half,
+        // or plug in USB, to power it back on.
         ckoff: ckoff {
             compatible = "zmk,behavior-codekeeb-off";
             display-name = "Power Off";
