@@ -75,3 +75,8 @@ endif()
 if(CONFIG_ZMK_PM_SOFT_OFF)
   target_sources(app PRIVATE src/codekeeb_off.c)
 endif()
+
+# Diagnostics, bootloader and key tester over RPC (web configurator).
+if(CONFIG_ZMK_STUDIO)
+  target_sources(app PRIVATE src/studio/diag_subsystem.c)
+endif()
