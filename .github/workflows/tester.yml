@@ -1,0 +1,54 @@
+# Builds only the tester. Never publishes a release.
+on:
+  push:
+    branches: [led-tester]
+
+jobs:
+  sim:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir out && cd out
+          gcc -std=c11 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover \
+            -I../tester/module/src ../tester/module/src/tester_core.c ../tester/sim/sim.c -o ../sim
+          ../sim | tee sim.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sim
+          path: out
+
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: zmkfirmware/zmk-build-arm:stable
+    steps:
+      - uses: actions/checkout@v4
+      - name: West
+        run: |
+          mkdir -p /tmp/ws out && cp -R tester/config /tmp/ws/config
+          cd /tmp/ws
+          west init -l config
+          west update --fetch-opt=--filter=tree:0
+          west zephyr-export
+      - name: Build both halves
+        shell: bash
+        run: |
+          set -o pipefail
+          out="$GITHUB_WORKSPACE/out"
+          cd /tmp/ws
+          for half in left right; do
+            ok=1
+            west build -s zmk/app -d "b_$half" -b nice_nano_v2 -- -DSHIELD="corne_$half" \
+              -DZMK_CONFIG=/tmp/ws/config \
+              -DZMK_EXTRA_MODULES="$GITHUB_WORKSPACE/tester/module" 2>&1 | tee "$out/build_$half.log" || ok=0
+            cp "b_$half/zephyr/.config" "$out/config_$half.txt" || true
+            cp "b_$half/zephyr/zephyr.dts" "$out/dts_$half.txt" || true
+            [ $ok = 1 ] || exit 1
+            cp "b_$half/zephyr/zmk.uf2" "$out/corne_tester_$half.uf2"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tester
+          path: out

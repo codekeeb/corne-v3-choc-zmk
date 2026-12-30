@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: MIT
+config CODEKEEB_TESTER
+    bool "Corne v3 Choc LED and key tester"
+    depends on LED_STRIP

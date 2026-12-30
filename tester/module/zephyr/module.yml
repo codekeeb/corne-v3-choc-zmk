@@ -1,0 +1,4 @@
+name: codekeeb-tester
+build:
+  cmake: .
+  kconfig: Kconfig
